@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Barbers booking site</title>
+<meta name="claude:search" content="A demo booking website for a made-up barbershop. Pick a service, barber, day and time, then see the booking appear in the shop's diary. Bottle-green shopfront design. No booking is sent.">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--green:#16423c;--white:#f4f7f5;--ink:#14202b;--red:#c8362b;--brass:#d9b25f;--line:#c9d4cf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--white);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+.note{background:var(--ink);color:#fff;padding:8px 16px;text-align:center;font-size:14px}
+.pole{height:12px;background:repeating-linear-gradient(120deg,var(--red) 0 18px,#fff 18px 36px,#27538a 36px 54px,#fff 54px 72px)}
+header{background:var(--green);color:#fff;padding:40px 16px 48px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font:900 clamp(56px,15vw,120px)/.9 "Big Shoulders Display",Impact,sans-serif;margin:0;color:var(--brass)}
+header p{margin:16px 0 0;max-width:46ch;font-size:18px}
+main{padding:0 16px 64px}
+h2{font:700 30px/1.1 "Big Shoulders Display",Impact,sans-serif;margin:40px 0 12px}
+.opts{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:4px;padding:10px 12px;text-align:left}
+button small{display:block;color:#51615b}
+button[aria-pressed=true]{border-color:var(--green);background:var(--green);color:#fff}
+button[aria-pressed=true] small{color:#dbe7e2}
+button:disabled{cursor:not-allowed;text-decoration:line-through;opacity:.45}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.times{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.times button{text-align:center}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input{font:inherit;width:100%;max-width:340px;padding:10px;border:2px solid var(--line);border-radius:4px}
+.go{margin-top:20px;background:var(--red);border-color:var(--red);color:#fff;font-weight:700;padding:14px 22px}
+#msg{margin-top:12px;font-weight:600;min-height:24px}
+.diary{margin-top:56px;border-top:6px solid var(--green);padding-top:4px}
+.diary ul{list-style:none;padding:0;margin:0}
+.diary li{display:flex;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.diary b{min-width:120px}
+.link{border:0;background:none;text-decoration:underline;padding:8px 0;margin-top:8px}
+footer{background:var(--green);color:#fff;padding:24px 16px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="note">Demo site. The shop, barbers and prices are made up. No booking is sent.</div>
+<div class="pole" aria-hidden="true"></div>
+<header><div class="wrap"><h1>Demo Barbers</h1><p>Book your chair online. Pick a time that suits you, without ringing the shop.</p></div></header>
+<main class="wrap">
+<h2>Choose a cut</h2><div class="opts" id="service"></div>
+<h2>Choose a barber</h2><div class="opts" id="barber"></div>
+<h2>Choose a day</h2><div class="opts times" id="day"></div>
+<h2>Choose a time</h2><div class="opts times" id="time"></div>
+<form id="form" novalidate>
+<h2>Your details</h2>
+<label for="name">First name</label><input id="name" autocomplete="off" maxlength="30">
+<label for="phone">Mobile number (use a made-up one)</label><input id="phone" type="tel" autocomplete="off" maxlength="20">
+<button class="go" type="submit">Book this time</button>
+<div id="msg" role="status"></div>
+</form>
+<section class="diary">
+<h2>What the barber sees</h2>
+<ul id="diary"></ul>
+<button class="link" id="clear" type="button">Clear test bookings</button>
+</section>
+</main>
+<footer><div class="wrap">Opening hours: Tuesday to Saturday, 9:00 to 17:30. Closed Sunday and Monday.</div></footer>
+<script>
+const services=[["Haircut","30 min, £18"],["Skin fade","45 min, £22"],["Beard trim","15 min, £10"],["Cut and beard","60 min, £26"]];
+const barbers=["Any barber","Sam","Jordan"];
+const mins={"Haircut":30,"Skin fade":45,"Beard trim":15,"Cut and beard":60};
+const days=[];for(let d=new Date(),i=1;days.length<5;i++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+i);if(x.getDay()>1)days.push(x.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}))}
+const slots=[];for(let m=540;m<=990;m+=30)slots.push(m);
+const hm=m=>Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
+let saved=[];try{saved=JSON.parse(localStorage.getItem("demo-bookings"))||[]}catch(e){}
+let s={service:"Haircut",barber:"Any barber",day:days[0],time:null,name:"",phone:""};
+const $=id=>document.getElementById(id);
+const overlaps=(b,day,who,start,len)=>b.day===day&&b.who===who&&start<b.start+b.len&&b.start<start+len;
+const freeBarber=start=>(s.barber==="Any barber"?barbers.slice(1):[s.barber]).find(w=>start+mins[s.service]<=1050&&!saved.some(b=>overlaps(b,s.day,w,start,mins[s.service])));
+function group(key,items){const box=$(key);box.replaceChildren(...items.map(([val,label,sub,off])=>{const b=document.createElement("button");b.type="button";b.textContent=label;if(sub){const x=document.createElement("small");x.textContent=sub;b.append(x)}b.disabled=!!off;b.setAttribute("aria-pressed",s[key]===val);b.onclick=()=>{s[key]=val;if(key!=="time")s.time=null;$("msg").textContent="";render();$(key).querySelector('[aria-pressed=true]').focus()};return b}))}
+function render(){
+group("service",services.map(([n,d])=>[n,n,d]));
+group("barber",barbers.map(n=>[n,n]));
+group("day",days.map(d=>[d,d]));
+group("time",slots.map(m=>[m,hm(m),"",!freeBarber(m)]));
+const list=saved.slice().sort((a,b)=>days.indexOf(a.day)-days.indexOf(b.day)||a.start-b.start);
+$("diary").replaceChildren(...(list.length?list:[null]).map(b=>{const li=document.createElement("li");if(!b){li.textContent="No bookings yet. Make one above and it appears here.";return li}const t=document.createElement("b");t.textContent=b.day+", "+hm(b.start);const d=document.createElement("span");d.textContent=b.name+" ("+b.phone+"), "+b.service+" with "+b.who;li.append(t,d);return li}));
+}
+const keep=()=>{try{localStorage.setItem("demo-bookings",JSON.stringify(saved))}catch(e){}};
+$("form").onsubmit=e=>{e.preventDefault();const name=$("name").value.trim(),phone=$("phone").value.trim();
+const say=t=>$("msg").textContent=t;
+if(s.time===null)return say("Choose a time first.");
+if(!name||!phone)return say("Add your first name and a mobile number.");
+const who=freeBarber(s.time);if(!who)return say("That time is taken. Choose another.");
+saved.push({day:s.day,start:s.time,len:mins[s.service],service:s.service,who,name,phone});keep();
+say("Booked (demo): "+s.service+" with "+who+", "+s.day+" at "+hm(s.time)+".");s.time=null;s.name=s.phone="";$("form").reset();render()};
+$("clear").onclick=()=>{saved=[];keep();$("msg").textContent="";render()};
+for(const k of ["name","phone"])$(k).oninput=e=>s[k]=e.target.value;
+const h=window.claude&&window.claude.hot;
+h&&h.snapshot&&h.snapshot(()=>s);
+function start(d){if(d&&d.service){s=d;if(!days.includes(s.day))s.day=days[0];$("name").value=s.name;$("phone").value=s.phone}render()}
+h&&h.ready?h.ready(start):start(h&&h.data);
+</script>
+</body>
+</html>
